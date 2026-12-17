@@ -22,6 +22,18 @@ it("public and worker content capabilities reject body writes, path/credential i
       }).success,
     ).toBe(true);
     for (const command of [
+      { kind: "content.investigate", question: "  " },
+      { kind: "content.investigate", question: "a".repeat(501) },
+      {
+        kind: "content.investigate",
+        question: "Find my text",
+        path: "C:\\test.txt",
+      },
+      {
+        kind: "content.investigate",
+        question: "Find my text",
+        confirmed: true,
+      },
       { kind: "content.publish", versionId: id, text: "injected" },
       {
         kind: "content.index",

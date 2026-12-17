@@ -12,6 +12,7 @@ import {
   fileTextWriteSchema,
   fileVersionSchema,
   idSchema,
+  timestampSchema,
   userSettingsSchema,
   type CapturedVersionSummary,
   type FileTextCandidateQuery,
@@ -392,6 +393,61 @@ export class FileTextRepository {
       return failure(
         "INTEGRITY_FAILURE",
         "Extracted text counts could not be verified.",
+      );
+    }
+  }
+  /** Discovery only. A comparison still requires get() to verify both original byte hashes. */
+  async locate(
+    query: { to: string; from?: string; fileId?: string; terms?: string[] },
+    allowed: (source: CapturedVersionSummary) => boolean,
+  ): Promise<Result<{ sources: CapturedVersionSummary[]; more: boolean }>> {
+    const { from, to, fileId, terms = [] } = query;
+    if (
+      !timestampSchema.safeParse(to).success ||
+      (from !== undefined &&
+        (!timestampSchema.safeParse(from).success || from > to)) ||
+      (fileId !== undefined && !idSchema.safeParse(fileId).success) ||
+      terms.length > 8 ||
+      terms.some((term) => !/^[\p{L}\p{N}_]{1,64}$/u.test(term))
+    )
+      return failure("INVALID_INPUT", "Invalid saved version scope.");
+    const clauses = ["v.blob_hash IS NOT NULL", "v.captured_at<=?"];
+    const args: SqlValue[] = [to];
+    if (from) {
+      clauses.push("v.captured_at>=?");
+      args.push(from);
+    }
+    if (fileId) {
+      clauses.push("v.file_id=?");
+      args.push(fileId);
+    }
+    if (terms.length) {
+      const names = terms.map(() => "instr(lower(f.display_name),lower(?))>0");
+      clauses.push(`(${names.join(" OR ")} OR v.id IN (
+        SELECT t.version_id FROM file_text_fts JOIN file_text t ON t.rowid=file_text_fts.rowid
+        WHERE file_text_fts MATCH ? AND t.state='available'))`);
+      args.push(...terms, terms.map((term) => `"${term}"`).join(" OR "));
+    }
+    try {
+      const limit = fileId ? 9 : 64;
+      const rows = this.db
+        .prepare(
+          `SELECT v.*,f.display_name,f.identity_kind,f.absolute_path FROM file_versions v
+         JOIN files f ON f.id=v.file_id WHERE ${clauses.join(" AND ")}
+         ORDER BY v.captured_at DESC,v.id DESC LIMIT ?`,
+        )
+        .all(...args, limit + 1) as Record<string, unknown>[];
+      return {
+        ok: true,
+        value: {
+          sources: rows.slice(0, limit).map(summary).filter(allowed),
+          more: rows.length > limit,
+        },
+      };
+    } catch {
+      return failure(
+        "INTEGRITY_FAILURE",
+        "Saved version history could not be verified.",
       );
     }
   }

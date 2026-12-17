@@ -4,6 +4,7 @@ import { afterEach, expect, it, vi } from "vitest";
 import {
   createDefaultSettings,
   fileTextSearchResponseSchema,
+  missingTextResponseSchema,
   type Session,
   type SnapshotCapture,
 } from "@rewind/contracts";
@@ -87,10 +88,14 @@ async function fixture() {
     fault: vi.fn(),
   });
   let serial = 0;
-  async function capture(text: string, capturedAt = new Date().toISOString()) {
-    const id = randomUUID(),
+  async function capture(
+    text: string,
+    capturedAt = new Date().toISOString(),
+    previous?: SnapshotCapture,
+  ) {
+    const id = previous?.file.id ?? randomUUID(),
       bytes = Buffer.from(text),
-      name = `synthetic-${++serial}.txt`;
+      name = previous?.file.displayName ?? `synthetic-${++serial}.txt`;
     const source: SnapshotCapture = {
       file: {
         id,
@@ -170,6 +175,78 @@ async function fixture() {
     revision: () => revision,
   };
 }
+
+it("investigates verified indexed versions and drops the findings if either save expires or is excluded", async () => {
+  const f = await fixture();
+  const earlier = await f.capture(
+    "Screening at 6\nRain venue: Orchard Hall\nBring an adapter",
+    new Date(Date.now() - 60000).toISOString(),
+  );
+  const later = await f.capture(
+    "Screening at 7\nBring an adapter",
+    new Date().toISOString(),
+    earlier,
+  );
+  const run = async () =>
+    missingTextResponseSchema.parse(
+      await f.content.execute({
+        kind: "content.investigate",
+        question: "I deleted the rain venue. Can you find it?",
+      }),
+    );
+  expect(await run()).toMatchObject({
+    ok: true,
+    value: {
+      authority: { revision: 0 },
+      sessions: 1,
+      files: 1,
+      comparisons: 1,
+      findings: [
+        {
+          version: earlier.version,
+          later: later.version,
+          excerpt: "Rain venue: Orchard Hall",
+          reason: "passage",
+        },
+      ],
+    },
+  });
+  for (const source of [earlier, later])
+    expect(f.content.referencesRemoved((id) => id !== source.version.id)).toBe(
+      true,
+    );
+  // An unrelated or missing file filter must never widen to the other matching files.
+  expect(
+    await f.content.execute({
+      kind: "content.investigate",
+      question: "Rain venue",
+      fileId: randomUUID(),
+    }),
+  ).toMatchObject({ ok: true, value: { findings: [] } });
+  f.settings.excludedFolderPaths = [f.root];
+  f.content.invalidate();
+  expect(await run()).toMatchObject({ ok: true, value: { findings: [] } });
+  f.settings.excludedFolderPaths = [];
+  expect((await run()).ok).toBe(true);
+  expect(
+    (await f.storage.cleanup(new Date(Date.now() + 80 * 3600000))).ok,
+  ).toBe(true);
+  expect(f.revision()).toBeGreaterThan(0);
+  expect(await run()).toMatchObject({ ok: true, value: { findings: [] } });
+});
+
+it("clearing an in-flight investigation cannot publish stale passages", async () => {
+  const f = await fixture();
+  const pending = f.content.execute({
+    kind: "content.investigate",
+    question: "lost paragraph",
+  });
+  await f.content.execute({ kind: "content.clear-search" });
+  expect(await pending).toMatchObject({
+    ok: false,
+    error: { code: "CONFLICT" },
+  });
+});
 
 it("invalidates displayed content before source expiration commits and preserves a kept result through unrelated expiration", async () => {
   const f = await fixture(),

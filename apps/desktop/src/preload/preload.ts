@@ -11,6 +11,7 @@ import {
   fileTextCommandSchema,
   fileTextControlResponseSchema,
   fileTextSearchResponseSchema,
+  missingTextResponseSchema,
   noArgumentsSchema,
   SESSION_CHANNEL,
   SESSION_CHANGED_CHANNEL,
@@ -180,6 +181,23 @@ const api: DesktopApi = {
     },
   },
   content: {
+    investigate: (...args: unknown[]) => {
+      const parsed = fileTextCommandSchema.safeParse({
+        kind: "content.investigate",
+        question: args[0],
+        ...(args.length === 2 ? { fileId: args[1] } : {}),
+      });
+      return (args.length === 1 ||
+        (args.length === 2 && typeof args[1] === "string")) &&
+        parsed.success
+        ? recording(parsed.data, missingTextResponseSchema)
+        : Promise.resolve(
+            failure(
+              "INVALID_INPUT",
+              "Enter one question of up to 500 characters.",
+            ),
+          );
+    },
     state: noArgs({ kind: "content.state" }, fileTextControlResponseSchema),
     stop: noArgs({ kind: "content.stop" }, fileTextControlResponseSchema),
     clearSearch: noArgs(

@@ -122,6 +122,7 @@ export const workerOutputSchema = z.discriminatedUnion("type", [
       "content.state",
       "content.index",
       "content.search",
+      "content.investigate",
       "content.stop",
       "content.clear-search",
       "assistant.state",

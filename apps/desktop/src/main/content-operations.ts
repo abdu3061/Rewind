@@ -13,12 +13,14 @@ import {
   type FileTextQuery,
   type FileTextRunScope,
   type FileTextSearchReceipt,
+  type MissingTextReceipt,
   type Result,
   type Session,
   type UserSettings,
 } from "@rewind/contracts";
 import {
   FileTextIndexer,
+  investigateMissingText,
   isExcludedPath,
   type SessionCoordinator,
 } from "@rewind/engine";
@@ -321,6 +323,55 @@ export class ContentOperations {
       if (ticket === this.queryRevision) this.pendingQuery = false;
     }
   }
+  private async investigate(
+    question: string,
+    fileId?: string,
+  ): Promise<Result<MissingTextReceipt>> {
+    // The two Search modes share one visible result set and cancellation owner.
+    const ticket = ++this.queryRevision;
+    this.pendingQuery = true;
+    this.selected.clear();
+    try {
+      return await this.options.coordinator.read(async () => {
+        const storage = this.options.storage;
+        const clean = await storage.cleanup();
+        if (!clean.ok) return clean;
+        const authority = this.options.authority();
+        const current = () =>
+          ticket === this.queryRevision &&
+          this.available() &&
+          this.options.indexingAllowed() &&
+          sameAuthority(authority, this.options.authority());
+        if (!current())
+          return failure("CONFLICT", "History changed. Try again.");
+        const checked = new Set<string>();
+        const report = await investigateMissingText(question, {
+          current,
+          activity: (query) => storage.timeline(query),
+          locate: (query) =>
+            storage.fileText.locate(
+              fileId ? { ...query, fileId } : query,
+              (source) => this.allowed(source),
+            ),
+          read: async (source) => {
+            // Give cancellation and privacy changes a turn between bounded byte checks.
+            await new Promise<void>((resolve) => setImmediate(resolve));
+            if (!current() || !this.allowed(source))
+              return failure("CONFLICT", "History changed. Try again.");
+            checked.add(source.version.id);
+            return storage.fileText.get(source.version.id);
+          },
+        });
+        if (!report.ok) return report;
+        if (!current())
+          return failure("CONFLICT", "History changed. Try again.");
+        this.selected = checked;
+        return { ok: true, value: { ...report.value, authority } };
+      });
+    } finally {
+      if (ticket === this.queryRevision) this.pendingQuery = false;
+    }
+  }
   async execute(command: FileTextCommand): Promise<Result<unknown>> {
     if (!this.available())
       return failure("UNAVAILABLE", "Captured-content search is unavailable.");
@@ -331,6 +382,8 @@ export class ContentOperations {
         return this.indexSaved(command.value);
       case "content.search":
         return this.search(command.query);
+      case "content.investigate":
+        return this.investigate(command.question, command.fileId);
       case "content.clear-search":
         this.clearSearch();
         return { ok: true, value: true };

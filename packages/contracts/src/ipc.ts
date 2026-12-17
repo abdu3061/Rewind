@@ -10,6 +10,7 @@ import type {
   FileTextControlState,
   FileTextIndexRequest,
   FileTextSearchReceipt,
+  MissingTextReceipt,
 } from "./file-text-controls";
 import type { BrowserControlState } from "./browser-controls";
 import type {
@@ -76,6 +77,10 @@ export interface DesktopApi {
     ): Promise<Result<FileTextControlState>>;
     stop(): Promise<Result<FileTextControlState>>;
     search(query: FileTextQuery): Promise<Result<FileTextSearchReceipt>>;
+    investigate(
+      question: string,
+      fileId?: string,
+    ): Promise<Result<MissingTextReceipt>>;
     clearSearch(): Promise<Result<true>>;
   };
   assistant: {

@@ -600,6 +600,7 @@ export class WorkerRuntime {
         case "content.state":
         case "content.index":
         case "content.search":
+        case "content.investigate":
         case "content.stop":
         case "content.clear-search":
           return this.readResult(await this.content!.execute(command));

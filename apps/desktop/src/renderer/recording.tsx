@@ -206,12 +206,18 @@ function displayTime(value: string) {
 function localTimestamp(value: string): string | undefined {
   return value ? new Date(value).toISOString() : undefined;
 }
+export type FocusFile = Pick<
+  Extract<ActivityEvent, { type: "file-change" }>["payload"],
+  "fileId" | "displayName"
+>;
 export function RecordedHistory({
   runtime,
   search = false,
+  onCompare,
 }: {
   runtime: RuntimeSnapshot | null;
   search?: boolean;
+  onCompare?: (file: FocusFile) => void;
 }) {
   const [sessions, setSessions] = useState<Session[]>([]);
   const [events, setEvents] = useState<ActivityEvent[]>([]);
@@ -539,6 +545,11 @@ export function RecordedHistory({
           runtime={runtime}
           selectedIds={selectedEvidence}
           clearSelection={() => setSelectedEvidence([])}
+          compareAction={(activityId) => {
+            const event = events.find((item) => item.id === activityId);
+            if (!onCompare || event?.type !== "file-change") return undefined;
+            return () => onCompare(event.payload);
+          }}
         />
       )}
       {search && (

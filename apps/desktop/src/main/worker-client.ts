@@ -520,6 +520,7 @@ export class WorkerClient {
         "content.state",
         "recording.state",
         "content.search",
+        "content.investigate",
         "timeline",
         "history",
         "preferences.get",
@@ -573,7 +574,8 @@ export class WorkerClient {
             : command.kind === "versions.preview" ||
                 command.kind === "shutdown" ||
                 command.kind === "content.index" ||
-                command.kind === "content.search"
+                command.kind === "content.search" ||
+                command.kind === "content.investigate"
               ? 20000
               : command.kind === "assistant.credential.prepare"
                 ? 20000
