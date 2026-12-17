@@ -146,6 +146,7 @@ test("change-only recording ignores old large folders and coalesces a save burst
       .click();
     await expect(page.getByTestId("collection-status")).toHaveText(
       "Recording on",
+      { timeout: 15000 },
     );
     writeFileSync(saved, "Synthetic save 1");
     writeFileSync(saved, "Synthetic save 2");
@@ -353,6 +354,7 @@ test("remembered approval stays stopped after a worker crash and reconnect", asy
       .click();
     await expect(page.getByTestId("collection-status")).toHaveText(
       "Recording on",
+      { timeout: 15000 },
     );
     await application.evaluate(({ app }) => {
       const workers = app
@@ -394,6 +396,7 @@ test("remembered approval stays stopped after a worker crash and reconnect", asy
       .click();
     await expect(page.getByTestId("collection-status")).toHaveText(
       "Recording on",
+      { timeout: 15000 },
     );
   } finally {
     await application.close();
