@@ -415,6 +415,44 @@ p {
   color: var(--color-text);
 }
 /* Timeline and Search */
+.missing-text {
+  overflow-wrap: anywhere;
+}
+.missing-text .local-label,
+.investigation-actions,
+.investigation-actions button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.investigation-actions {
+  flex-wrap: wrap;
+  margin: 12px 0;
+}
+.missing-text .local-label {
+  font-size: 13px;
+  color: var(--color-accent);
+  white-space: nowrap;
+}
+.investigation-summary,
+.passage {
+  border-top: 1px solid var(--color-border);
+  margin-top: 20px;
+  padding-top: 20px;
+}
+.investigation-summary p,
+.passage h3 {
+  margin: 6px 0;
+}
+.passage blockquote {
+  margin: 14px 0;
+  background: var(--color-soft);
+  padding: 14px 18px;
+  border-left: 3px solid var(--color-accent);
+  border-radius: 0 10px 10px 0;
+  white-space: pre-wrap;
+  line-height: 1.55;
+}
 .filter-form .search-row {
   margin-bottom: 4px;
 }

@@ -1,5 +1,7 @@
 # Architecture
 
+[ADR 0045](decisions/0045-local-missing-text.md) adds a local missing-text assistant to Search. The desktop utility supplies read-only tools for the engine to find relevant saves and compare verified indexed text. The renderer shows a time-bounded comparison and opens the existing verified preview and separate-copy review. Optional Gemini citations can narrow the local search to one recorded file. The cloud provider never receives local investigation results.
+
 [ADR 0041](decisions/0041-change-only-file-capture.md) supersedes initial file import and periodic content reconciliation. One consent-gated native helper arms verified-root Windows notifications; bounded hints trigger current native reads only after active-run authorization. No existing-file enumeration/body import occurs at startup/Resume. Same-content saves are deduplicated against retained versions across runs, and content indexing receives only actual new versions. Queues, retries and per-poll byte/file work are bounded; notification overflow remains an explicit fatal gap.
 
 The automatic-folder repair in [ADR 0039](decisions/0039-bounded-folder-scan-continuation.md) continues native scans in bounded pages instead of treating ordinary folder size as a fatal gap. Every page revalidates the selected root and active directory frame; every content read retains independent native authorization. Unsupported nested entries produce visible incomplete-coverage warnings, while invalid selected roots still stop recording. Helper shutdown discards all cursors.

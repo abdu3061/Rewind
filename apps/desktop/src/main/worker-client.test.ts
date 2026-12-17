@@ -115,7 +115,6 @@ function fixture(
     spawn,
     onSnapshot: vi.fn(),
     onActivity: vi.fn(),
-    startupTimeoutMs: 30,
     ...(requestTimeoutMs === null ? {} : { requestTimeoutMs }),
   });
   clients.push(client);
@@ -133,6 +132,53 @@ const documentText: DocumentText = {
 const flush = async () => {
   for (let i = 0; i < 8; i++) await Promise.resolve();
 };
+async function pendingStartup() {
+  vi.useFakeTimers();
+  const f = fixture();
+  const child = new SyntheticTransport();
+  child.autoReady = false;
+  f.spawn.mockReturnValueOnce(child);
+  const started = f.client.start();
+  await flush();
+  child.emit("spawn");
+  const reply = () =>
+    child.emit("message", {
+      version: 1,
+      type: "ready",
+      bootId: child.messages[0]!.bootId,
+      state: ready(),
+    });
+  return { client: f.client, child, started, reply };
+}
+it("allows slow encrypted history cleanup to finish before granting readiness", async () => {
+  const { client, started, reply } = await pendingStartup();
+  await vi.advanceTimersByTimeAsync(15_000);
+  expect(client.getSnapshot()).toMatchObject({
+    service: "starting",
+    collection: "off",
+    secureStorage: false,
+  });
+  reply();
+  expect(await started).toMatchObject({ ok: true });
+  await vi.advanceTimersByTimeAsync(60_000);
+  expect(client.getSnapshot().service).toBe("ready");
+});
+it("fails closed after a minute of startup and ignores late readiness", async () => {
+  const { client, child, started, reply } = await pendingStartup();
+  const exit = vi.fn();
+  child.on("exit", exit);
+  await vi.advanceTimersByTimeAsync(59_999);
+  expect(client.getSnapshot().service).toBe("starting");
+  await vi.advanceTimersByTimeAsync(1);
+  expect(exit).toHaveBeenCalledOnce();
+  expect(await started).toMatchObject({ ok: false });
+  reply();
+  expect(client.getSnapshot()).toMatchObject({
+    service: "unavailable",
+    secureStorage: false,
+  });
+  expect(vi.getTimerCount()).toBe(0);
+});
 it("allows remembered local startup only on the first worker boot, keeping reconnect default-off", async () => {
   const f = fixture();
   expect((await f.client.start()).ok).toBe(true);

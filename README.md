@@ -6,6 +6,8 @@ Rewind is a Windows desktop work-session memory project. The Windows evaluation 
 
 ## What works today
 
+On this development branch, **Search → Find missing text** investigates a question such as “Yesterday I deleted the paragraph about the rain venue from my festival plan.” It uses local date and keyword rules, searches file activity and the encrypted index, compares versions of the same file across sessions and suggests earlier wording. Put a phrase in double quotes for a literal match. Review the earlier save and explicitly confirm a new recovery copy. The assistant cannot change a file. See [ADR 0045](docs/decisions/0045-local-missing-text.md) for the search limits and optional handoff from a reviewed Gemini citation.
+
 - Electron + React desktop shell with Dashboard, Timeline, Search, Files, Checkpoints, and Settings.
 - Persistent Start → Pause → Resume → End controls through a validated preload bridge and supervised utility process. Invalid transitions and failed writes return errors.
 - Collection starts off. **Allow and start recording** grants local app/file capture once, enrolls verified Desktop/Documents/Downloads and starts the session. Approval is remembered for normal app openings; Pause/End stop this session, and **Turn off automatic recording** disables future automatic starts. Reconnect does not renew grants; interrupted sessions remain paused. Records contain app names, window titles and times, with app/file/folder exclusions in Settings. Browser windows and Rewind are skipped. See [one-time setup](docs/audit/automatic-recording-setup.md).

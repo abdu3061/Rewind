@@ -4,6 +4,7 @@ export {
   type FileTextIndexerOptions,
 } from "./file-text-indexer";
 export { isExcludedPath } from "./event-exclusions";
+export { investigateMissingText, type MissingTextTools } from "./missing-text";
 export {
   AssistantReviewService,
   type AssistantDisclosureLease,

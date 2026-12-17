@@ -156,7 +156,8 @@ export class WorkerClient {
             code: "UNAVAILABLE",
             message: "The recording worker did not become ready.",
           }),
-        this.options.startupTimeoutMs ?? 10000,
+        // Encrypted integrity checks and retention cleanup must finish before ready.
+        this.options.startupTimeoutMs ?? 60_000,
       );
       void this.options
         .loadKey()
@@ -519,6 +520,7 @@ export class WorkerClient {
         "content.state",
         "recording.state",
         "content.search",
+        "content.investigate",
         "timeline",
         "history",
         "preferences.get",
@@ -572,7 +574,8 @@ export class WorkerClient {
             : command.kind === "versions.preview" ||
                 command.kind === "shutdown" ||
                 command.kind === "content.index" ||
-                command.kind === "content.search"
+                command.kind === "content.search" ||
+                command.kind === "content.investigate"
               ? 20000
               : command.kind === "assistant.credential.prepare"
                 ? 20000

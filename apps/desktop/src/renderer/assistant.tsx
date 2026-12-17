@@ -149,10 +149,12 @@ export function AssistantSearch({
   runtime,
   selectedIds,
   clearSelection,
+  compareAction,
 }: {
   runtime: RuntimeSnapshot | null;
   selectedIds: readonly string[];
   clearSelection(): void;
+  compareAction(activityId: string): (() => void) | undefined;
 }) {
   const state = runtime?.assistant;
   const stamp = `${state?.generation ?? ""}:${state?.revision ?? -1}`;
@@ -484,6 +486,11 @@ export function AssistantSearch({
             const record = answer.evidence.find(
               (item) => JSON.stringify(item.source) === JSON.stringify(source),
             );
+            const compare =
+              source.kind === "activity" &&
+              selectedIds.includes(source.activityId)
+                ? compareAction(source.activityId)
+                : undefined;
             return (
               <details key={JSON.stringify(source)}>
                 <summary>
@@ -496,6 +503,23 @@ export function AssistantSearch({
                       {record.evidence}
                     </p>
                     <p>{record.excerpt}</p>
+                    {compare && (
+                      <button
+                        onClick={() => {
+                          if (
+                            current(
+                              answer.receipt.generation,
+                              answer.receipt.revision,
+                            ) &&
+                            Date.now() < Date.parse(answer.receipt.expiresAt) &&
+                            performance.now() < displayDeadline.current
+                          )
+                            compare();
+                        }}
+                      >
+                        Compare this file locally
+                      </button>
+                    )}
                   </>
                 )}
               </details>

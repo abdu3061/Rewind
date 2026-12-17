@@ -37,6 +37,7 @@ describe("notch geometry and capability boundary", () => {
       "browser.permission",
       "assistant.ask",
       "content.search",
+      "content.investigate",
       "recovery.confirm",
       "storage.cleanup",
       "runtime.retry",

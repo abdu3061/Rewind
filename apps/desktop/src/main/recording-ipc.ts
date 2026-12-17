@@ -3,6 +3,7 @@ import {
   automaticRecordingResponseSchema,
   fileTextControlResponseSchema,
   fileTextSearchResponseSchema,
+  missingTextResponseSchema,
   historyResponseSchema,
   preferencesResponseSchema,
   recordingCommandSchema,
@@ -56,6 +57,8 @@ export async function dispatchRecordingRequest(
       return backend.request(command, fileTextControlResponseSchema);
     case "content.search":
       return backend.request(command, fileTextSearchResponseSchema);
+    case "content.investigate":
+      return backend.request(command, missingTextResponseSchema);
     case "content.clear-search":
       return backend.request(command, acknowledgementResponseSchema);
     case "assistant.configure":

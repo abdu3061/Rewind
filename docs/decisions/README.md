@@ -1,5 +1,9 @@
 # Architecture decisions
 
+[ADR 0045](0045-local-missing-text.md) adds a local assistant for finding missing text across saved versions and reviewing a recovery copy.
+
+[ADR 0044](0044-recording-worker-startup.md) allows up to one minute for encrypted history verification and cleanup during worker startup.
+
 [ADR 0043](0043-sources-list-and-quick-checkpoints.md) gathers recording permissions into one Recording sources list on Home and makes Save checkpoint a one-step quick save, with the item picker behind Choose items. Presentation only; no consent-rule changes.
 
 [ADR 0042](0042-window-close-minimizes-to-notch.md) makes the window close button minimize to the notch; Quit (tray or `Rewind.exe --quit`) and Windows log-off keep the acknowledged shutdown.

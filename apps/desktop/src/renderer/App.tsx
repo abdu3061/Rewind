@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import type { SessionAction, SessionState } from "@rewind/contracts";
 import { RecordedHistory, useRecordingRuntime } from "./recording";
+import { SearchPage } from "./missing-text";
 
 import { Files } from "./files";
 import { SourcesPanel } from "./sources";
@@ -395,7 +396,7 @@ export function App() {
 
         {page === "Timeline" && <RecordedHistory runtime={runtime} />}
 
-        {page === "Search" && <RecordedHistory runtime={runtime} search />}
+        {page === "Search" && <SearchPage runtime={runtime} />}
         {page === "Files" && (
           <Files runtime={runtime} focusVersion={focusVersion} />
         )}
