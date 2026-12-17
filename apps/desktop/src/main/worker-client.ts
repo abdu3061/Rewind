@@ -156,7 +156,8 @@ export class WorkerClient {
             code: "UNAVAILABLE",
             message: "The recording worker did not become ready.",
           }),
-        this.options.startupTimeoutMs ?? 10000,
+        // Encrypted integrity checks and retention cleanup must finish before ready.
+        this.options.startupTimeoutMs ?? 60_000,
       );
       void this.options
         .loadKey()
