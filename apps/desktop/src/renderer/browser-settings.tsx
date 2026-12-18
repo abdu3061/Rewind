@@ -4,7 +4,7 @@ import type {
   Result,
   RuntimeSnapshot,
 } from "@rewind/contracts";
-import { HowItWorks, plural } from "./ui";
+import { ConfirmDialog, HowItWorks, plural } from "./ui";
 
 type Browser = "chrome" | "edge";
 const label = (browser: Browser) => (browser === "chrome" ? "Chrome" : "Edge");
@@ -272,54 +272,54 @@ export function BrowserSettings({
         )}
       </div>
       {confirmation && (
-        <div
-          className="browser-confirm"
-          role="group"
-          aria-label="Confirm browser connection change"
+        <ConfirmDialog
+          title={
+            confirmation.kind === "install"
+              ? "Set up the browser connection?"
+              : confirmation.kind === "remove"
+                ? `Remove the ${label(confirmation.browser)} connection?`
+                : "Repair the interrupted setup?"
+          }
+          confirmLabel={
+            confirmation.kind === "install"
+              ? "Confirm setup"
+              : confirmation.kind === "remove"
+                ? "Confirm removal"
+                : "Confirm repair"
+          }
+          tone={confirmation.kind === "remove" ? "danger" : "primary"}
+          busy={working}
+          onCancel={() => setConfirmation(null)}
+          onConfirm={() => {
+            const current = confirmation;
+            setConfirmation(null);
+            if (current.kind === "install")
+              void run(
+                () => window.rewind.browser.install(selected, true),
+                "Browser setup verified. Browser approval is off.",
+              );
+            else if (current.kind === "remove")
+              void run(
+                () => window.rewind.browser.remove(current.browser, true),
+                "Browser connection removed. Browser approval is off.",
+              );
+            else
+              void run(
+                () => window.rewind.browser.repair(true),
+                "Browser setup repair verified. Browser approval is off.",
+              );
+          }}
         >
           <p>
             {confirmation.kind === "install"
-              ? `Set up the local connection for ${selected.map(label).join(" and ")}?`
+              ? `Rewind will set up the local connection for ${selected.map(label).join(" and ")}.`
               : confirmation.kind === "remove"
-                ? `Remove the owned ${label(confirmation.browser)} connection?`
-                : "Complete the recorded interrupted setup operation?"}{" "}
+                ? `Rewind will remove the ${label(confirmation.browser)} connection it set up.`
+                : "Rewind will complete the setup operation that was interrupted."}{" "}
             Recording will pause and browser approval will be off. Existing
             saved history remains available.
           </p>
-          <div className="browser-actions">
-            <button
-              disabled={working}
-              onClick={() => {
-                if (confirmation.kind === "install")
-                  void run(
-                    () => window.rewind.browser.install(selected, true),
-                    "Browser setup verified. Browser approval is off.",
-                  );
-                else if (confirmation.kind === "remove")
-                  void run(
-                    () =>
-                      window.rewind.browser.remove(confirmation.browser, true),
-                    "Browser connection removed. Browser approval is off.",
-                  );
-                else
-                  void run(
-                    () => window.rewind.browser.repair(true),
-                    "Browser setup repair verified. Browser approval is off.",
-                  );
-              }}
-            >
-              Confirm{" "}
-              {confirmation.kind === "install"
-                ? "setup"
-                : confirmation.kind === "remove"
-                  ? "removal"
-                  : "repair"}
-            </button>
-            <button disabled={working} onClick={() => setConfirmation(null)}>
-              Cancel
-            </button>
-          </div>
-        </div>
+        </ConfirmDialog>
       )}
       <ol className="hint steps">
         <li>Choose your browsers and Set up browser connection.</li>

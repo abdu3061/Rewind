@@ -4,6 +4,7 @@ import type {
   RecoveryCopyResult,
   VersionPreview,
 } from "@rewind/contracts";
+import { ConfirmDialog } from "./ui";
 
 export function RecoveryCopy({ preview }: { preview: VersionPreview }) {
   const [proposal, setProposal] = useState<RecoveryCopyProposal | null>(null);
@@ -106,44 +107,50 @@ export function RecoveryCopy({ preview }: { preview: VersionPreview }) {
         </button>
       )}
       {proposal && (
-        <section aria-label="Review recovery copy" className="recovery-review">
-          <h4>Review recovery copy</h4>
-          <p>Captured source: {proposal.sourceLabel}</p>
-          <p>
-            Captured at {new Date(proposal.capturedAt).toLocaleString()} ·{" "}
-            {proposal.byteLength.toLocaleString()} bytes
-          </p>
-          <p className="content-hash">SHA-256: {proposal.contentHash}</p>
-          <p>
-            New file: <strong>{proposal.destinationLabel}</strong>
-          </p>
-          <p>
-            This confirmation expires at{" "}
-            {new Date(proposal.expiresAt).toLocaleTimeString()}. The source and
-            destination will be checked again before writing.
-          </p>
-          <div className="controls">
-            <button
-              className="primary"
-              disabled={busy}
-              onClick={() => void confirm()}
-            >
-              Confirm save recovery copy
-            </button>
-            <button disabled={busy} onClick={() => void cancel()}>
-              Cancel recovery copy
-            </button>
-          </div>
-        </section>
+        <ConfirmDialog
+          title="Save a recovery copy?"
+          confirmLabel="Confirm save recovery copy"
+          cancelLabel="Cancel recovery copy"
+          tone="primary"
+          busy={busy}
+          onCancel={() => void cancel()}
+          onConfirm={() => void confirm()}
+        >
+          <section
+            aria-label="Review recovery copy"
+            className="recovery-review"
+          >
+            <p>
+              New file: <strong>{proposal.destinationLabel}</strong>
+            </p>
+            <p>Captured source: {proposal.sourceLabel}</p>
+            <p>
+              Captured at {new Date(proposal.capturedAt).toLocaleString()} ·{" "}
+              {proposal.byteLength.toLocaleString()} bytes
+            </p>
+            <p className="content-hash">SHA-256: {proposal.contentHash}</p>
+            <p className="hint">
+              This confirmation expires at{" "}
+              {new Date(proposal.expiresAt).toLocaleTimeString()}. The source
+              and destination will be checked again before writing.
+            </p>
+          </section>
+          {busy && <p role="status">Verifying recovery operation…</p>}
+          {error && (
+            <p role="alert" className="error">
+              {error}
+            </p>
+          )}
+        </ConfirmDialog>
       )}
-      {busy && <p role="status">Verifying recovery operation…</p>}
+      {busy && !proposal && <p role="status">Verifying recovery operation…</p>}
       {receipt && (
         <p role="status">
           Recovery copy saved and verified: {receipt.destinationLabel} (
           {receipt.byteLength.toLocaleString()} bytes).
         </p>
       )}
-      {error && (
+      {error && !proposal && (
         <p role="alert" className="error">
           {error}
         </p>

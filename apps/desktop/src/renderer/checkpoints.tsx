@@ -13,7 +13,13 @@ import type {
 } from "@rewind/contracts";
 import { RecoveryCopy } from "./recovery-copy";
 import { RecoveryOverwrite } from "./recovery-overwrite";
-import { EmptyState, HowItWorks, formatBytes, plural } from "./ui";
+import {
+  ConfirmDialog,
+  EmptyState,
+  HowItWorks,
+  formatBytes,
+  plural,
+} from "./ui";
 
 const time = (value: string) => new Date(value).toLocaleString();
 function label(event: ActivityEvent): string {
@@ -671,43 +677,40 @@ export function Checkpoints({ runtime }: { runtime: RuntimeSnapshot | null }) {
               />
             </div>
           )}
-          {!deleting ? (
-            <button
-              className="end-button"
-              disabled={busy}
-              onClick={() => setDeleting(true)}
+          <button
+            className="end-button"
+            disabled={busy}
+            onClick={() => setDeleting(true)}
+          >
+            Delete checkpoint
+          </button>
+          {deleting && (
+            <ConfirmDialog
+              title="Delete this checkpoint?"
+              confirmLabel="Confirm delete checkpoint"
+              cancelLabel="Cancel checkpoint deletion"
+              busy={busy}
+              onCancel={() => setDeleting(false)}
+              onConfirm={() => {
+                setDeleting(false);
+                void run(async () => {
+                  const result = await window.rewind.checkpoints.delete(
+                    view.checkpoint.id,
+                    true,
+                  );
+                  if (live.current && result.ok) {
+                    setView(null);
+                    setPreview(null);
+                  }
+                  return result;
+                }, "Checkpoint deleted.");
+              }}
             >
-              Delete checkpoint
-            </button>
-          ) : (
-            <div>
               <p>
-                Delete this checkpoint? Your files and recovered copies aren't
-                affected. Its items then expire like the rest of your history.
+                Your files and recovered copies aren't affected. Its items then
+                expire like the rest of your history.
               </p>
-              <button
-                className="end-button"
-                disabled={busy}
-                onClick={() =>
-                  void run(async () => {
-                    const result = await window.rewind.checkpoints.delete(
-                      view.checkpoint.id,
-                      true,
-                    );
-                    if (live.current && result.ok) {
-                      setView(null);
-                      setPreview(null);
-                    }
-                    return result;
-                  }, "Checkpoint deleted.")
-                }
-              >
-                Confirm delete checkpoint
-              </button>
-              <button disabled={busy} onClick={() => setDeleting(false)}>
-                Cancel checkpoint deletion
-              </button>
-            </div>
+            </ConfirmDialog>
           )}
         </section>
       )}

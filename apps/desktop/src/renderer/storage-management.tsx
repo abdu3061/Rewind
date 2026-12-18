@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import type { Result, RuntimeSnapshot, StorageUsage } from "@rewind/contracts";
-import { HowItWorks, formatBytes, plural } from "./ui";
+import { ConfirmDialog, HowItWorks, formatBytes, plural } from "./ui";
 
 export function StorageManagement({
   runtime,
@@ -151,50 +151,42 @@ export function StorageManagement({
         </button>
       </div>
       {confirm && (
-        <div
-          className="notice"
-          role="group"
-          aria-label="Confirm history deletion"
+        <ConfirmDialog
+          title="Delete recorded history?"
+          confirmLabel="Confirm deletion"
+          busy={busy}
+          onCancel={() => setConfirm(false)}
+          onConfirm={() => {
+            setConfirm(false);
+            void run(
+              () =>
+                window.rewind.storage.deleteHistory({
+                  includeKept,
+                  confirmed: true,
+                }),
+              "History deletion verified. Recording permission is off.",
+            );
+          }}
         >
           <p>
-            Delete recorded history from every session? Kept checkpoints stay
-            unless you include them. Session dates and privacy settings stay.
+            This removes recorded history from every session. Kept checkpoints
+            stay unless you include them. Session dates and privacy settings
+            stay.
           </p>
           <p className="hint">
             Deleting removes search indexes and compacts the encrypted database.
             It can't guarantee forensic erasure from SSDs, Windows backups, swap
             files or copies made elsewhere.
           </p>
-          <label>
+          <label className="checkbox-label">
             <input
               type="checkbox"
               checked={includeKept}
               onChange={(event) => setIncludeKept(event.target.checked)}
-            />{" "}
+            />
             Also delete kept checkpoints
           </label>
-          <div className="controls">
-            <button
-              className="end-button"
-              disabled={busy}
-              onClick={() =>
-                void run(
-                  () =>
-                    window.rewind.storage.deleteHistory({
-                      includeKept,
-                      confirmed: true,
-                    }),
-                  "History deletion verified. Recording permission is off.",
-                )
-              }
-            >
-              Confirm deletion
-            </button>
-            <button disabled={busy} onClick={() => setConfirm(false)}>
-              Cancel
-            </button>
-          </div>
-        </div>
+        </ConfirmDialog>
       )}
       <p className="hint">
         The limit covers Rewind's database and its journal files. Cleanup can

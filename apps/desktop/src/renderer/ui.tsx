@@ -1,5 +1,69 @@
-import type { ReactNode } from "react";
+import { useEffect, useId, useRef, type ReactNode } from "react";
 import { Mascot } from "./Mascot";
+
+/**
+ * Modal confirmation for consequential actions. Presentation only: the caller
+ * still sends the same confirmed engine command. Escape and the backdrop
+ * cancel unless an operation is in progress.
+ */
+export function ConfirmDialog({
+  title,
+  children,
+  confirmLabel,
+  cancelLabel = "Cancel",
+  onConfirm,
+  onCancel,
+  busy = false,
+  tone = "danger",
+}: {
+  title: string;
+  children?: ReactNode;
+  confirmLabel: string;
+  cancelLabel?: string;
+  onConfirm(): void;
+  onCancel(): void;
+  busy?: boolean;
+  tone?: "danger" | "primary";
+}) {
+  const ref = useRef<HTMLDialogElement>(null);
+  const titleId = useId();
+  useEffect(() => {
+    // Reopen after a forced browser close so an outstanding review stays reachable.
+    if (ref.current && !ref.current.open) ref.current.showModal();
+  });
+  return (
+    <dialog
+      ref={ref}
+      className="confirm-dialog"
+      aria-labelledby={titleId}
+      onCancel={(event) => {
+        event.preventDefault();
+        if (!busy) onCancel();
+      }}
+      onClick={(event) => {
+        if (event.target === event.currentTarget && !busy) onCancel();
+      }}
+    >
+      <div className="confirm-dialog-body">
+        <h2 id={titleId}>{title}</h2>
+        {children}
+        <div className="dialog-actions">
+          <button type="button" disabled={busy} onClick={onCancel}>
+            {cancelLabel}
+          </button>
+          <button
+            type="button"
+            className={tone === "danger" ? "danger-solid" : "primary"}
+            disabled={busy}
+            onClick={onConfirm}
+          >
+            {confirmLabel}
+          </button>
+        </div>
+      </div>
+    </dialog>
+  );
+}
 
 /** Collapsed details for limits and caveats, so panels lead with their controls. */
 export function HowItWorks({

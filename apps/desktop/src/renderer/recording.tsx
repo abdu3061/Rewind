@@ -6,7 +6,9 @@ import { activitySummary } from "./home";
 import {
   AppWindowIcon,
   FileTextIcon,
+  FunnelSimpleIcon,
   GlobeIcon,
+  MagnifyingGlassIcon,
   WarningCircleIcon,
 } from "@phosphor-icons/react";
 import type {
@@ -201,7 +203,10 @@ export function RecordingPreferences({
 }
 
 function displayTime(value: string) {
-  return new Date(value).toLocaleString();
+  return new Date(value).toLocaleString(undefined, {
+    dateStyle: "medium",
+    timeStyle: "short",
+  });
 }
 function localTimestamp(value: string): string | undefined {
   return value ? new Date(value).toISOString() : undefined;
@@ -213,10 +218,12 @@ export type FocusFile = Pick<
 export function RecordedHistory({
   runtime,
   search = false,
+  initialText = "",
   onCompare,
 }: {
   runtime: RuntimeSnapshot | null;
   search?: boolean;
+  initialText?: string;
   onCompare?: (file: FocusFile) => void;
 }) {
   const [sessions, setSessions] = useState<Session[]>([]);
@@ -232,9 +239,10 @@ export function RecordedHistory({
   const [query, setQuery] = useState<TimelineQuery>({
     limit: 50,
     ...(search ? { includeFileBackups: true } : {}),
+    ...(initialText.trim() ? { text: initialText.trim() } : {}),
   });
   const [includeFileBackups, setIncludeFileBackups] = useState(search);
-  const [text, setText] = useState("");
+  const [text, setText] = useState(initialText);
   const [sessionId, setSessionId] = useState("");
   const [from, setFrom] = useState("");
   const [to, setTo] = useState("");
@@ -417,25 +425,27 @@ export function RecordedHistory({
           />
         </label>
       </div>
-      <label className="checkbox-label">
-        <input
-          type="checkbox"
-          checked={includeFileBackups}
-          disabled={!canRead}
-          onChange={(event) => setIncludeFileBackups(event.target.checked)}
-        />
-        Include file backups
-      </label>
-      {moreSessions && (
-        <button
-          type="button"
-          className="ghost"
-          disabled={loadingSessions}
-          onClick={() => void loadOlderSessions()}
-        >
-          Load older sessions
-        </button>
-      )}
+      <div className="filter-footer">
+        <label className="checkbox-label">
+          <input
+            type="checkbox"
+            checked={includeFileBackups}
+            disabled={!canRead}
+            onChange={(event) => setIncludeFileBackups(event.target.checked)}
+          />
+          Include file backups
+        </label>
+        {moreSessions && (
+          <button
+            type="button"
+            className="ghost"
+            disabled={loadingSessions}
+            onClick={() => void loadOlderSessions()}
+          >
+            Load older sessions
+          </button>
+        )}
+      </div>
     </>
   );
   const activeFilters = [sessionId, type, from, to].filter(Boolean).length;
@@ -452,14 +462,18 @@ export function RecordedHistory({
       : undefined;
   return (
     <section className="panel" aria-labelledby="history-heading">
-      <h2 id="history-heading">
-        {search ? "Search your history" : "Recorded activity"}
-      </h2>
-      <p>
-        {search
-          ? "Search recorded activity and the text inside saved files."
-          : "Apps, files and websites Rewind recorded, newest first."}
-      </p>
+      <div className="history-header">
+        <div>
+          <h2 id="history-heading">
+            {search ? "Search your history" : "Recorded activity"}
+          </h2>
+          <p className="hint">
+            {search
+              ? "Find apps, websites and the words inside saved files."
+              : "Apps, files and websites Rewind recorded, newest first."}
+          </p>
+        </div>
+      </div>
       <HowItWorks>
         <p>
           A window title shows what was on screen. It doesn't prove a file was
@@ -498,23 +512,30 @@ export function RecordedHistory({
           }
         }}
       >
-        <label htmlFor="history-search" className={search ? "sr-only" : ""}>
+        <label htmlFor="history-search" className="sr-only">
           {search ? "Search history" : "Filter text"}
         </label>
         <div className={search ? "search-row hero-search" : "search-row"}>
-          <input
-            id="history-search"
-            type={search ? "search" : "text"}
-            maxLength={2000}
-            disabled={!canRead}
-            value={text}
-            onChange={(event) => setText(event.target.value)}
-            placeholder={
-              search
-                ? "Search apps, titles, websites and file text"
-                : "Only show items containing…"
-            }
-          />
+          <span className="search-field">
+            <MagnifyingGlassIcon
+              className="search-icon"
+              size={search ? 20 : 18}
+              aria-hidden="true"
+            />
+            <input
+              id="history-search"
+              type={search ? "search" : "text"}
+              maxLength={2000}
+              disabled={!canRead}
+              value={text}
+              onChange={(event) => setText(event.target.value)}
+              placeholder={
+                search
+                  ? "Search apps, titles, websites and file text"
+                  : "Filter by app, title, file or website…"
+              }
+            />
+          </span>
           <button
             type="submit"
             className={search ? "primary" : ""}
@@ -526,9 +547,10 @@ export function RecordedHistory({
         {search ? (
           <details className="filters">
             <summary>
+              <FunnelSimpleIcon size={15} aria-hidden="true" />
               Filters{activeFilters ? ` (${activeFilters} on)` : ""}
             </summary>
-            {filters}
+            <div className="filters-body">{filters}</div>
           </details>
         ) : (
           filters
