@@ -10,15 +10,19 @@ import { currentPreview } from "./captured-preview";
 import { usePreviewRequest } from "./use-preview-request";
 import { RecoveryCopy } from "./recovery-copy";
 import { HowItWorks, plural } from "./ui";
+import type { SearchSeed } from "./dashboard";
 
 type Props = { runtime: RuntimeSnapshot | null };
 
-export function SearchPage({ runtime }: Props) {
-  const [investigating, setInvestigating] = useState(false);
+export function SearchPage({
+  runtime,
+  seed = null,
+}: Props & { seed?: SearchSeed | null }) {
+  const [investigating, setInvestigating] = useState(seed?.mode === "missing");
   const [focus, setFocus] = useState<FocusFile | null>(null);
   return (
     <>
-      <div className="tabs" role="group" aria-label="Search mode">
+      <div className="segmented" role="group" aria-label="Search mode">
         <button
           className={investigating ? "tab" : "tab selected"}
           aria-pressed={!investigating}
@@ -42,12 +46,14 @@ export function SearchPage({ runtime }: Props) {
           key={focus?.fileId ?? "all"}
           runtime={runtime}
           focus={focus}
+          initialQuestion={seed?.mode === "missing" ? seed.text : ""}
           onClearFocus={() => setFocus(null)}
         />
       ) : (
         <RecordedHistory
           runtime={runtime}
           search
+          initialText={seed?.mode === "history" ? seed.text : ""}
           onCompare={(file) => {
             setFocus(file);
             setInvestigating(true);
@@ -70,9 +76,16 @@ const explanations = {
 function MissingText({
   runtime,
   focus,
+  initialQuestion = "",
   onClearFocus,
-}: Props & { focus: FocusFile | null; onClearFocus(): void }) {
-  const [question, setQuestion] = useState(focus ? "Find missing text" : "");
+}: Props & {
+  focus: FocusFile | null;
+  initialQuestion?: string;
+  onClearFocus(): void;
+}) {
+  const [question, setQuestion] = useState(
+    focus ? "Find missing text" : initialQuestion,
+  );
   const [report, setReport] = useState<MissingTextReceipt | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");

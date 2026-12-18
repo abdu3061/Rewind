@@ -210,7 +210,7 @@ test("provider failure and missing information stay explicit; Stop cancels a pen
     ).toHaveCount(0);
     await navigate(page, "Settings");
     await page.getByRole("tab", { name: "Gemini" }).click();
-    await page.getByLabel("Remove the saved Gemini key from Rewind").check();
+    await page.getByRole("button", { name: "Remove saved key…" }).click();
     await page.getByRole("button", { name: "Confirm key removal" }).click();
     await expect(page.getByText(/Saved key removed\./)).toBeVisible();
     expect(

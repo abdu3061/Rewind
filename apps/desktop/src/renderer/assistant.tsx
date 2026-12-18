@@ -6,7 +6,8 @@ import type {
   Result,
   RuntimeSnapshot,
 } from "@rewind/contracts";
-import { HowItWorks } from "./ui";
+import { SparkleIcon } from "@phosphor-icons/react";
+import { ConfirmDialog, HowItWorks } from "./ui";
 
 export function AssistantSettings({
   runtime,
@@ -110,25 +111,33 @@ export function AssistantSettings({
             Revoke cloud approval
           </button>
         )}
-      </div>
-      {state?.configured && (
-        <div>
-          <label>
-            <input
-              type="checkbox"
-              checked={remove}
-              onChange={(event) => setRemove(event.target.checked)}
-            />{" "}
-            Remove the saved Gemini key from Rewind
-          </label>
+        {state?.configured && (
           <button
-            className="danger"
-            disabled={!ready || !remove || waiting}
-            onClick={() => void run("forget")}
+            className="ghost danger-text"
+            disabled={!ready || waiting}
+            onClick={() => setRemove(true)}
           >
-            Confirm key removal
+            Remove saved key…
           </button>
-        </div>
+        )}
+      </div>
+      {remove && (
+        <ConfirmDialog
+          title="Remove the saved Gemini key?"
+          confirmLabel="Confirm key removal"
+          busy={busy}
+          onCancel={() => setRemove(false)}
+          onConfirm={() => {
+            setRemove(false);
+            if (ready && !waiting) void run("forget");
+          }}
+        >
+          <p>
+            Rewind removes its saved copy of the key and turns cloud questions
+            off. The key still works in your Google account until you revoke it
+            there.
+          </p>
+        </ConfirmDialog>
       )}
       {message && <p role="status">{message}</p>}
       {error && (
@@ -340,16 +349,10 @@ export function AssistantSearch({
   const permitted = runtime?.service === "ready" && state?.permission;
   if (!permitted && !review && !answer && !error && !busy)
     return (
-      <section
-        className="panel assistant-search"
-        aria-labelledby="assistant-search-heading"
-      >
-        <h3 id="assistant-search-heading">Ask Gemini about selected items</h3>
-        <p className="hint">
-          Optional. Set up Gemini in Settings to ask questions about items you
-          pick. Search itself stays on this PC.
-        </p>
-      </section>
+      <p className="hint assistant-hint">
+        <SparkleIcon size={15} aria-hidden="true" /> Search stays on this PC. To
+        ask Gemini about results, set it up in Settings.
+      </p>
     );
   return (
     <section

@@ -4,9 +4,8 @@ import { RecordedHistory, useRecordingRuntime } from "./recording";
 import { SearchPage } from "./missing-text";
 
 import { Files } from "./files";
-import { SourcesPanel } from "./sources";
 import { Checkpoints } from "./checkpoints";
-import { RecentOverview } from "./home";
+import { Dashboard, type SearchSeed } from "./dashboard";
 import { Settings, type SettingsTab } from "./settings";
 import {
   HouseIcon,
@@ -19,7 +18,6 @@ import {
 } from "@phosphor-icons/react";
 import { Mascot } from "./Mascot";
 import { usePresentation } from "./presentation";
-import { RecordingSetup } from "./recording-setup";
 
 const pages = [
   "Dashboard",
@@ -47,11 +45,22 @@ const collectionLabel = {
   unavailable: "unavailable",
 } as const;
 
-function formatTime(value: string): string {
+function formatClock(value: string): string {
+  const date = new Date(value);
+  const sameDay = date.toDateString() === new Date().toDateString();
+  return new Intl.DateTimeFormat(
+    undefined,
+    sameDay
+      ? { timeStyle: "short" }
+      : { dateStyle: "medium", timeStyle: "short" },
+  ).format(date);
+}
+function todayLabel(): string {
   return new Intl.DateTimeFormat(undefined, {
-    dateStyle: "medium",
-    timeStyle: "short",
-  }).format(new Date(value));
+    weekday: "long",
+    day: "numeric",
+    month: "long",
+  }).format(new Date());
 }
 
 export function App() {
@@ -62,6 +71,7 @@ export function App() {
     id: string;
     revision: number;
   } | null>(null);
+  const [searchSeed, setSearchSeed] = useState<SearchSeed | null>(null);
   const presentation = usePresentation();
   const lastNavigation = useRef(-1);
   useEffect(() => {
@@ -70,6 +80,7 @@ export function App() {
       lastNavigation.current = intent.revision;
       // The notch opens Settings to manage recording permissions.
       if (intent.page === "Settings") setSettingsTab("Recording");
+      setSearchSeed(null);
       setPage(intent.page);
     }
   }, [presentation?.navigation]);
@@ -179,18 +190,31 @@ export function App() {
   const serviceReady =
     ready && (!window.rewind?.runtime || runtime?.service === "ready");
   const collection = runtime?.collection ?? "off";
-  const sessionHeading = !session
-    ? "Ready when you are"
-    : session.status === "active"
-      ? "Session in progress"
-      : session.status === "paused"
-        ? "Session paused"
-        : "Session ended";
   // Setup leads the page until automatic recording is on and healthy.
   const needsSetup =
     !runtime?.automaticRecording ||
     !runtime.preferences.collectionConsent ||
     !runtime.filePermission;
+
+  function navigate(target: Page, tab?: SettingsTab): void {
+    if (tab) setSettingsTab(tab);
+    setSearchSeed(null);
+    setPage(target);
+  }
+  function openVersion(id: string): void {
+    setFocusVersion((current) => ({
+      id,
+      revision: (current?.revision ?? 0) + 1,
+    }));
+    navigate("Files");
+  }
+  const sessionNote = !session
+    ? "Not recording"
+    : session.status === "active"
+      ? `Since ${formatClock(session.startedAt)}`
+      : session.status === "paused"
+        ? "Nothing is recorded"
+        : `Ended ${formatClock(session.endedAt ?? session.startedAt)}`;
 
   return (
     <div className="app-shell">
@@ -198,11 +222,9 @@ export function App() {
         Skip to content
       </a>
       <aside className="sidebar">
-        <div className="brand">
+        <div className="brand" title="Rewind · A little less lost.">
           <Mascot className="brand-mark" />
-          <span>
-            Rewind<small>A LITTLE LESS LOST.</small>
-          </span>
+          <span className="sr-only">Rewind</span>
         </div>
 
         <nav aria-label="Main navigation">
@@ -213,14 +235,14 @@ export function App() {
                 key={item}
                 className={page === item ? "nav-item selected" : "nav-item"}
                 aria-current={page === item ? "page" : undefined}
-                onClick={() => setPage(item)}
+                onClick={() => navigate(item)}
               >
                 <Icon
-                  size={21}
+                  size={22}
                   weight={page === item ? "duotone" : "regular"}
                   aria-hidden="true"
                 />
-                {item}
+                <span>{item}</span>
               </button>
             );
           })}
@@ -234,18 +256,77 @@ export function App() {
           {runtime?.assistant.permission && <small>Cloud AI on</small>}
         </div>
 
-        <div className="build-label">
-          <ShieldCheckIcon size={15} aria-hidden="true" /> Encrypted on this PC
-          · v0.1 beta
+        <div className="build-label" title="Encrypted on this PC · v0.1 beta">
+          <ShieldCheckIcon size={16} aria-hidden="true" />
+          <span className="sr-only">Encrypted on this PC ·</span> v0.1
         </div>
       </aside>
 
       <main id="main-content" tabIndex={-1}>
-        <header className="page-header">
-          <h1>{page}</h1>
+        <header className="topbar">
+          <div className="topbar-title">
+            <p>{todayLabel()}</p>
+            <h1>{page}</h1>
+          </div>
           {runtime?.synthetic && (
             <span className="badge">Synthetic verification mode</span>
           )}
+          <div
+            className={`session-pill session-${session?.status ?? "none"}`}
+            role="group"
+            aria-label="Session controls"
+          >
+            <span className="session-dot" aria-hidden="true" />
+            <span className="session-text">
+              <span
+                className="session-status"
+                data-testid="session-status"
+                role="status"
+              >
+                {ready ? status : error ? "connection error" : "loading"}
+              </span>
+              <small>{sessionNote}</small>
+            </span>
+            {canStart ? (
+              <button
+                className="primary"
+                onClick={() => void run("start")}
+                disabled={!serviceReady || busy}
+                aria-busy={pendingAction === "start"}
+              >
+                {pendingAction === "start" ? "Starting..." : "Start session"}
+              </button>
+            ) : (
+              <>
+                {status === "paused" ? (
+                  <button
+                    className="primary"
+                    onClick={() => void run("resume")}
+                    disabled={!serviceReady || busy}
+                    aria-busy={pendingAction === "resume"}
+                  >
+                    {pendingAction === "resume" ? "Resuming..." : "Resume"}
+                  </button>
+                ) : (
+                  <button
+                    onClick={() => void run("pause")}
+                    disabled={!ready || busy}
+                    aria-busy={pendingAction === "pause"}
+                  >
+                    {pendingAction === "pause" ? "Pausing..." : "Pause"}
+                  </button>
+                )}
+                <button
+                  className="ghost danger-text"
+                  onClick={() => void run("end")}
+                  disabled={!ready || busy}
+                  aria-busy={pendingAction === "end"}
+                >
+                  {pendingAction === "end" ? "Ending..." : "End session"}
+                </button>
+              </>
+            )}
+          </div>
         </header>
 
         {(!runtime ||
@@ -283,120 +364,31 @@ export function App() {
         )}
 
         {page === "Dashboard" && (
-          <div className="stack">
-            {needsSetup && <RecordingSetup runtime={runtime} />}
-            <section
-              className="panel session-panel"
-              aria-labelledby="session-heading"
-            >
-              <div className="panel-heading">
-                <h2 id="session-heading">{sessionHeading}</h2>
-                <span
-                  className={`status status-${session?.status ?? "none"}`}
-                  data-testid="session-status"
-                  role="status"
-                >
-                  {ready ? status : error ? "connection error" : "loading"}
-                </span>
-              </div>
-
-              <p>
-                {runtime?.automaticRecording
-                  ? "Approved sources record while a session is active."
-                  : "Start a session to record, or use the setup above to start automatically."}
-              </p>
-
-              <div className="controls" aria-label="Session controls">
-                {canStart ? (
-                  <button
-                    className="primary"
-                    onClick={() => void run("start")}
-                    disabled={!serviceReady || busy}
-                    aria-busy={pendingAction === "start"}
-                  >
-                    {pendingAction === "start"
-                      ? "Starting..."
-                      : "Start session"}
-                  </button>
-                ) : (
-                  <>
-                    {status === "paused" ? (
-                      <button
-                        className="primary"
-                        onClick={() => void run("resume")}
-                        disabled={!serviceReady || busy}
-                        aria-busy={pendingAction === "resume"}
-                      >
-                        {pendingAction === "resume" ? "Resuming..." : "Resume"}
-                      </button>
-                    ) : (
-                      <button
-                        onClick={() => void run("pause")}
-                        disabled={!ready || busy}
-                        aria-busy={pendingAction === "pause"}
-                      >
-                        {pendingAction === "pause" ? "Pausing..." : "Pause"}
-                      </button>
-                    )}
-                    <button
-                      className="end-button"
-                      onClick={() => void run("end")}
-                      disabled={!ready || busy}
-                      aria-busy={pendingAction === "end"}
-                    >
-                      {pendingAction === "end" ? "Ending..." : "End session"}
-                    </button>
-                  </>
-                )}
-              </div>
-
-              <div className="session-meta">
-                {session ? (
-                  <>
-                    Started {formatTime(session.startedAt)}
-                    {session.endedAt && (
-                      <> · Ended {formatTime(session.endedAt)}</>
-                    )}
-                  </>
-                ) : (
-                  "No session has been started."
-                )}
-              </div>
-            </section>
-
-            <SourcesPanel
-              runtime={runtime}
-              onGo={(target, tab) => {
-                if (tab) setSettingsTab(tab);
-                setPage(target);
-              }}
-            />
-
-            <RecentOverview
-              runtime={runtime}
-              onNavigate={setPage}
-              onOpenVersion={(id) => {
-                setFocusVersion((current) => ({
-                  id,
-                  revision: (current?.revision ?? 0) + 1,
-                }));
-                setPage("Files");
-              }}
-            />
-
-            {!needsSetup && <RecordingSetup runtime={runtime} />}
-
-            <p className="footnote">
-              Closing this window keeps Rewind running in the notch. To stop
-              recording, end the session; to quit, use Quit Rewind in the tray
-              menu.
-            </p>
-          </div>
+          <Dashboard
+            runtime={runtime}
+            needsSetup={needsSetup}
+            onNavigate={navigate}
+            onOpenVersion={openVersion}
+            onSearch={(text, mode) => {
+              setSearchSeed((current) => ({
+                text,
+                mode,
+                revision: (current?.revision ?? 0) + 1,
+              }));
+              setPage("Search");
+            }}
+          />
         )}
 
         {page === "Timeline" && <RecordedHistory runtime={runtime} />}
 
-        {page === "Search" && <SearchPage runtime={runtime} />}
+        {page === "Search" && (
+          <SearchPage
+            key={searchSeed?.revision ?? 0}
+            runtime={runtime}
+            seed={searchSeed}
+          />
+        )}
         {page === "Files" && (
           <Files runtime={runtime} focusVersion={focusVersion} />
         )}

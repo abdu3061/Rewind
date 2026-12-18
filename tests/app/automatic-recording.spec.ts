@@ -306,6 +306,7 @@ test("one permission starts real default-folder capture, remembers approval and 
         exact: true,
       })
       .click();
+    await page.getByRole("button", { name: "Turn off", exact: true }).click();
     await expect(
       page.getByRole("button", {
         name: "Allow and start recording",

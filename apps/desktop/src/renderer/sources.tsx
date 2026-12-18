@@ -1,9 +1,10 @@
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import type { RuntimeSnapshot } from "@rewind/contracts";
 import {
   AppWindowIcon,
   FolderSimpleIcon,
   GlobeIcon,
+  ShieldCheckIcon,
   SparkleIcon,
 } from "@phosphor-icons/react";
 import type { SettingsTab } from "./settings";
@@ -17,9 +18,11 @@ type Go = (page: "Files" | "Settings", tab?: SettingsTab) => void;
 export function SourcesPanel({
   runtime,
   onGo,
+  footer,
 }: {
   runtime: RuntimeSnapshot | null;
   onGo: Go;
+  footer?: ReactNode;
 }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -45,90 +48,114 @@ export function SourcesPanel({
   }
   const status = (on: boolean) =>
     on ? (automatic ? "On · automatic" : "On until restart") : "Off";
+  const sources = [
+    {
+      key: "windows",
+      Icon: AppWindowIcon,
+      title: "Windows activity",
+      detail: "Apps and window titles",
+      on: windows,
+      chip: status(windows),
+      action: windows ? (
+        <button
+          className="ghost danger-text"
+          aria-label="Revoke recording permission"
+          disabled={busy || (!ready && !runtime?.secureStorage)}
+          onClick={() => void setWindows(false)}
+        >
+          Revoke
+        </button>
+      ) : (
+        <button
+          className="ghost"
+          aria-label="Allow Windows activity"
+          disabled={busy || !ready}
+          onClick={() => void setWindows(true)}
+        >
+          Allow
+        </button>
+      ),
+    },
+    {
+      key: "files",
+      Icon: FolderSimpleIcon,
+      title: "Protected files",
+      detail: "New versions of saved files",
+      on: runtime?.filePermission ?? false,
+      chip: status(runtime?.filePermission ?? false),
+      action: (
+        <button
+          className="ghost"
+          aria-label="Manage protected files"
+          onClick={() => onGo("Files")}
+        >
+          Manage
+        </button>
+      ),
+    },
+    {
+      key: "browser",
+      Icon: GlobeIcon,
+      title: "Chrome and Edge",
+      detail: "Title and site of the open tab",
+      on: runtime?.browserPermission ?? false,
+      chip: runtime?.browserPermission ? "On until restart" : "Off",
+      action: (
+        <button
+          className="ghost"
+          aria-label="Manage browser activity"
+          onClick={() => onGo("Settings", "Browsers")}
+        >
+          Manage
+        </button>
+      ),
+    },
+    {
+      key: "gemini",
+      Icon: SparkleIcon,
+      title: "Gemini questions",
+      detail: "Optional, reviewed every time",
+      on: runtime?.assistant.permission ?? false,
+      chip: runtime?.assistant.permission ? "On until restart" : "Off",
+      action: (
+        <button
+          className="ghost"
+          aria-label="Manage Gemini questions"
+          onClick={() => onGo("Settings", "Gemini")}
+        >
+          Manage
+        </button>
+      ),
+    },
+  ];
   return (
-    <section className="panel sources" aria-labelledby="sources-heading">
-      <h2 id="sources-heading">Recording sources</h2>
-      <p className="hint">
-        What Rewind may record. Nothing is captured unless a source is on and a
-        session is active.
-      </p>
-      <ul className="source-list">
-        <li>
-          <AppWindowIcon size={20} aria-hidden="true" />
-          <span className="row-main">
-            <strong>Windows activity</strong>
-            <small>App names, window titles and times</small>
-          </span>
-          <span className={windows ? "chip on" : "chip"}>
-            {status(windows)}
-          </span>
-          {windows ? (
-            <button
-              className="danger"
-              disabled={busy || (!ready && !runtime?.secureStorage)}
-              onClick={() => void setWindows(false)}
-            >
-              Revoke recording permission
-            </button>
-          ) : (
-            <button
-              className="primary"
-              disabled={busy || !ready}
-              onClick={() => void setWindows(true)}
-            >
-              Allow Windows activity
-            </button>
-          )}
-        </li>
-        <li>
-          <FolderSimpleIcon size={20} aria-hidden="true" />
-          <span className="row-main">
-            <strong>Protected files</strong>
-            <small>New versions of files you save</small>
-          </span>
-          <span className={runtime?.filePermission ? "chip on" : "chip"}>
-            {status(runtime?.filePermission ?? false)}
-          </span>
-          <button
-            aria-label="Manage protected files"
-            onClick={() => onGo("Files")}
-          >
-            Manage
-          </button>
-        </li>
-        <li>
-          <GlobeIcon size={20} aria-hidden="true" />
-          <span className="row-main">
-            <strong>Chrome and Edge</strong>
-            <small>Title and website of the tab you're viewing</small>
-          </span>
-          <span className={runtime?.browserPermission ? "chip on" : "chip"}>
-            {runtime?.browserPermission ? "On until restart" : "Off"}
-          </span>
-          <button
-            aria-label="Manage browser activity"
-            onClick={() => onGo("Settings", "Browsers")}
-          >
-            Manage
-          </button>
-        </li>
-        <li>
-          <SparkleIcon size={20} aria-hidden="true" />
-          <span className="row-main">
-            <strong>Gemini questions</strong>
-            <small>Optional; you review every question first</small>
-          </span>
-          <span className={runtime?.assistant.permission ? "chip on" : "chip"}>
-            {runtime?.assistant.permission ? "On until restart" : "Off"}
-          </span>
-          <button
-            aria-label="Manage Gemini questions"
-            onClick={() => onGo("Settings", "Gemini")}
-          >
-            Manage
-          </button>
-        </li>
+    <section
+      className="panel overview sources-card"
+      aria-labelledby="sources-heading"
+    >
+      <header>
+        <ShieldCheckIcon size={20} aria-hidden="true" />
+        <h2 id="sources-heading">Recording sources</h2>
+      </header>
+      <ul className="source-rows">
+        {sources.map(({ key, Icon, title, detail, on, chip, action }) => (
+          <li key={key} className={on ? "on" : undefined}>
+            <Icon size={18} aria-hidden="true" />
+            <span className="row-main">
+              <strong>{title}</strong>
+              <small title={detail}>
+                <span
+                  className={on ? "state-dot on" : "state-dot"}
+                  aria-hidden="true"
+                />
+                {chip}
+              </small>
+            </span>
+            {action}
+          </li>
+        ))}
       </ul>
+      {footer}
       {error && (
         <p className="error" role="alert">
           {error}
